@@ -8,7 +8,8 @@
 reference/forms-components.md 保持一致。
 
 检查项：命名一致性、SPI 注册、pom 配置、表单 schema 合法性、凭证字段规范、
-消息 complete、事件循环上的 sleep / poll / 死循环、触发器约定、Node Service RPC、
+消息 complete、事件循环上的 sleep / poll / 死循环、连接中断 markUnavailable / markAvailable、
+触发器约定、Node Service RPC、
 资源释放、参数重启与热更新、异常与日志规范、使用文档/CHANGELOG。
 
 退出码：0 = 通过；1 = 存在 ERROR（--strict 时 WARNING 也算失败）。
@@ -153,6 +154,64 @@ def check_pom(project: Path) -> None:
         err(loc, "缺少 maven-shade-plugin，无法生成 fat JAR")
     elif "ServicesResourceTransformer" not in text:
         err(loc, "maven-shade-plugin 缺少 ServicesResourceTransformer，SPI 文件会被互相覆盖")
+
+
+def _version_tuple(text: str):
+    nums = [int(n) for n in re.findall(r"\d+", text or "")]
+    if not nums:
+        return None
+    nums = nums[:3]
+    return tuple(nums + [0] * (3 - len(nums)))
+
+
+def bundle_api_version(project: Path) -> str:
+    """解析 pom 里 buildify-bundle-api 的版本，${buildify.version} 会展开。"""
+    pom = project / "pom.xml"
+    if not pom.is_file():
+        return ""
+    text = pom.read_text(encoding="utf-8", errors="replace")
+    dep = re.search(
+        r"<dependency>(?:(?!</dependency>).)*buildify-bundle-api(?:(?!</dependency>).)*</dependency>",
+        text, re.S)
+    if not dep:
+        return ""
+    ver = re.search(r"<version>\s*([^<]+?)\s*</version>", dep.group(0))
+    if not ver:
+        return ""
+    raw = ver.group(1).strip()
+    if raw.startswith("${") and raw.endswith("}"):
+        key = raw[2:-1].strip()
+        found = re.search(r"<%s>\s*([^<]+?)\s*</%s>" % (re.escape(key), re.escape(key)), text)
+        return found.group(1).strip() if found else ""
+    return raw
+
+
+def check_connection_availability(project: Path, java_files) -> None:
+    """3.4.0 在 Context 上只新增了连接中断 markUnavailable 和恢复 markAvailable。"""
+    used = False
+    for jf in java_files:
+        down = re.search(r"\bmarkUnavailable\s*\(", jf.code)
+        up = re.search(r"\bmarkAvailable\s*\(", jf.code)
+        if not down and not up:
+            continue
+        used = True
+        if down and not up:
+            warn(jf.rel, "连接中断调用了 markUnavailable，恢复后要 markAvailable()，"
+                         "否则画布会一直停在不可用")
+        elif up and not down:
+            warn(jf.rel, "markAvailable() 只把连接中断后的不可用恢复成运行中；"
+                         "中断时要先 markUnavailable(reason, error)")
+    if not used:
+        return
+    raw = bundle_api_version(project)
+    found = _version_tuple(raw)
+    if found is None or found < (3, 4, 0):
+        err("pom.xml", "代码调用了 Context.markUnavailable / markAvailable，"
+                       "需要 buildify-bundle-api 3.4.0 及以上（当前 %s）。"
+                       "3.4.0 在 Context 上只新增了这两个方法：连接中断 "
+                       "markUnavailable(reason, error)，恢复 markAvailable()。"
+                       "部署到没有这两个方法的 Worker 会 NoSuchMethodError"
+            % (raw or "未知"))
 
 
 def check_docs(project: Path) -> None:
@@ -1349,6 +1408,7 @@ def main() -> int:
     check_docs(project)
 
     java_files = scan_java(project)
+    check_connection_availability(project, java_files)
     all_fqcn = {jf.fqcn for jf in java_files}
     impls = {k: [] for k in SPI_FILES}
     for jf in java_files:

@@ -351,6 +351,32 @@ class ValidatorMutationTest(ScriptTestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertNotIn("不能 poll", result.stdout)
 
+    def test_availability_requires_api_340(self):
+        project = self.mutate(
+            f"{NODES}/MyNode.java",
+            "this.httpClient = HttpClient.newBuilder()",
+            'context.markUnavailable("down", null);\n        this.httpClient = HttpClient.newBuilder()')
+        result = self.validate(project)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("3.4.0", result.stdout)
+        self.assertIn("只新增了这两个方法", result.stdout)
+        self.assertIn("要 markAvailable()", result.stdout)
+
+    def test_availability_on_api_340_passes(self):
+        project = self.mutate(
+            f"{NODES}/MyNode.java",
+            "this.httpClient = HttpClient.newBuilder()",
+            'context.markUnavailable("down", null);\n'
+            '        context.markAvailable();\n'
+            '        this.httpClient = HttpClient.newBuilder()')
+        pom = project / "pom.xml"
+        pom.write_text(pom.read_text(encoding="utf-8").replace(
+            "<buildify.version>3.1.0</buildify.version>",
+            "<buildify.version>3.4.0</buildify.version>"), encoding="utf-8")
+        result = self.validate(project, "--strict")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("需要 buildify-bundle-api 3.4.0", result.stdout)
+
     def test_warnings_fail_only_in_strict_mode(self):
         for label, rel, old, new, expected in WARNING_MUTATIONS:
             with self.subTest(label):

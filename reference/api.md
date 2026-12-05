@@ -159,6 +159,27 @@ context.setStatus(NodeStatus.builder().color("green").text("已连接").build())
 // color: green / red / yellow
 ```
 
+### 连接中断与恢复（bundle-api 3.4.0 起）
+
+3.4.0 在 `Context` 上只新增了这两个方法，没有其它连接状态 API。
+
+| 方法 | 何时调用 |
+|------|----------|
+| `markUnavailable(String reason, Throwable error)` | 数据库、网络、消息队列等外部连接中断 |
+| `markAvailable()` | 这条连接恢复 |
+
+```java
+context.markUnavailable("connection reset", error); // error 可以为 null
+context.markAvailable();
+```
+
+只改画布上的生命周期，节点继续处理消息，不会停掉，也不会重启。
+
+- `markUnavailable` 把运行中的节点标成不可用，带上原因、时间和短栈。`reason` 只留首行，并去掉 URL 上的查询串；为空时用 `error` 的信息。相同原因再调一次不会再次推送。当前不是运行中（启动中、启动失败、已禁用、已销毁）时忽略。
+- `markAvailable` 只在当前是不可用时写回运行中，并清掉原因和短栈。其它状态保持不变。
+
+一次请求失败仍走 `tellFailure`，不要调用这两个方法。`setStatus` 仍是画布上的文字标签，不能代替这里的生命周期。没用到这两个方法时，依赖保持 3.1.0。用 3.4.0 编译并调用它们，部署到没有这两个方法的 Worker 会 `NoSuchMethodError`。
+
 ### 异步执行
 
 ```java

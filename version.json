@@ -1,8 +1,8 @@
 {
-  "version": "1.0.3",
+  "version": "1.0.4",
   "minVersion": "1.0.0",
-  "date": "2026-11-24",
+  "date": "2026-12-06",
   "notes": [
-    "initialize、onMsg 和 getExecutor() 里不要 sleep、带超时的 poll 或死循环，阻塞工作改到 context.executeBlocking"
+    "bundle-api 3.4.0 在 Context 上只新增连接中断 markUnavailable 和恢复 markAvailable"
   ]
 }

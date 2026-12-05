@@ -51,6 +51,7 @@
 - [ ] 已知失败（`FlowNodeException`、连接失败 / 超时）日志用 `warn`，未知异常用 `error` 并保留堆栈
 - [ ] 代码中出现的每个错误码都写进了使用文档「错误码」一节
 - [ ] `destroy()` 中释放所有资源，且实现幂等
+- [ ] 长连接中断调用 `context.markUnavailable(reason, error)`，恢复调用 `context.markAvailable()`。这是 bundle-api 3.4.0 在 `Context` 上仅有的两个新增方法；调用时 `buildify.version` 为 `3.4.0` 及以上。一次请求失败不调用，也不要用 `setStatus` 代替
 - [ ] 未使用已移除的旧事件 API：`sendRequestEvent` / `sendResponseEvent`、
       `RequestEvent` / `ResponseEvent`、`onRequestEvent` / `onResponseEvent`
 - [ ] 不触发重启的参数在 `onParametersUpdated()` 中用 **newParameters** 重新赋值

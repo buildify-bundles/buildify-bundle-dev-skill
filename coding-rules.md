@@ -377,7 +377,7 @@ public void onParametersUpdated(Context context, JsonValue newParameters, JsonVa
 
 `setStatus` 只留给有持续运行状态的节点：触发器（已调度、监听中、限流丢弃）、长连接（已连接、已断开）。状态文案要随真实变化更新，不要在启动时设一次就再也不改。
 
-长连接真正断开时调用 `context.markUnavailable(reason, error)`，恢复后调用 `context.markAvailable()`。这是 bundle-api 3.4.0 在 `Context` 上仅有的两个新增方法：只把画布生命周期标成不可用或恢复成运行中，节点继续处理消息。一次请求失败不要用它们，`setStatus` 也不能代替它们。调用前把 `buildify.version` 升到 `3.4.0`。见 [reference/api.md](reference/api.md)。
+WebSocket、TCP、数据库连接池等需要自己维持连接的实现，断线时调用 `context.markUnavailable(reason, error)`，恢复后调用 `context.markAvailable()`。画布会马上标成不可用，问题才能及时被发现。这是 bundle-api 3.4.0 在 `Context` 上仅有的两个新增方法：只改画布生命周期，节点继续处理消息。一次 HTTP 请求失败不要用它们，`setStatus` 也不能代替它们。调用前把 `buildify.version` 升到 `3.4.0`。见 [reference/api.md](reference/api.md)。
 
 ## 触发器节点四条额外规范
 

@@ -163,10 +163,12 @@ context.setStatus(NodeStatus.builder().color("green").text("已连接").build())
 
 3.4.0 在 `Context` 上只新增了这两个方法，没有其它连接状态 API。
 
+WebSocket、TCP、数据库连接池这类要自己维持连接的实现，断线时调用 `markUnavailable`，恢复后调用 `markAvailable`。画布会马上标成不可用，节点才能及时发现问题。一次 HTTP 请求失败不要用。
+
 | 方法 | 何时调用 |
 |------|----------|
-| `markUnavailable(String reason, Throwable error)` | 数据库、网络、消息队列等外部连接中断 |
-| `markAvailable()` | 这条连接恢复 |
+| `markUnavailable(String reason, Throwable error)` | 维持中的连接中断，例如 WebSocket 断开、TCP 读写失败、数据库连接池不可用 |
+| `markAvailable()` | 这条连接重新可用 |
 
 ```java
 context.markUnavailable("connection reset", error); // error 可以为 null

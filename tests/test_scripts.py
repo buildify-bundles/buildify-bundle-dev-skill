@@ -351,6 +351,17 @@ class ValidatorMutationTest(ScriptTestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertNotIn("不能 poll", result.stdout)
 
+    def test_held_connection_without_availability_is_warned(self):
+        project = self.mutate(
+            f"{NODES}/MyNode.java",
+            "    private HttpClient httpClient;",
+            "    private HttpClient httpClient;\n    private java.net.http.WebSocket socket;")
+        relaxed = self.validate(project)
+        self.assertEqual(relaxed.returncode, 0, relaxed.stdout)
+        self.assertIn("需要维持的连接", relaxed.stdout)
+        self.assertIn("markUnavailable", relaxed.stdout)
+        self.assertEqual(self.validate(project, "--strict").returncode, 1)
+
     def test_availability_requires_api_340(self):
         project = self.mutate(
             f"{NODES}/MyNode.java",

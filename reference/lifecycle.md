@@ -52,8 +52,8 @@ destroy(context)                          ← 资源释放，必须幂等
 不要在这里 `sleep`、带超时的 `poll` 或死循环，否则同一节点后面的消息进不来。
 阻塞工作改到 `context.executeBlocking`。
 
-长连接中断时 `context.markUnavailable(reason, error)`，恢复时 `context.markAvailable()`。
-bundle-api 3.4.0 在 `Context` 上只新增了这两个方法。它们只改画布生命周期，节点继续处理消息，不会因此 `destroy` 或重启。
+WebSocket、TCP、数据库等需要自己维持连接的实现，中断时 `context.markUnavailable(reason, error)`，恢复时 `context.markAvailable()`。
+这样画布会马上标出不可用，节点才能及时发现问题。bundle-api 3.4.0 在 `Context` 上只新增了这两个方法。它们只改画布生命周期，节点继续处理消息，不会因此 `destroy` 或重启。
 
 ## 参数热更新
 

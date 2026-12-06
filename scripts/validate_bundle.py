@@ -186,12 +186,30 @@ def bundle_api_version(project: Path) -> str:
     return raw
 
 
+# 自己维持的连接。一次 HTTP 请求（HttpClient、SocketTimeoutException）不在此列。
+_HELD_CONNECTION = re.compile(
+    r"\bWebSocket\b"
+    r"|\b(?:SocketChannel|ServerSocketChannel|AsynchronousSocketChannel|ServerSocket|DatagramChannel)\b"
+    r"|\bjava\.net\.Socket\b"
+    r"|\bnew\s+Socket\s*\("
+    r"|\b(?:HikariDataSource|DataSource|java\.sql\.Connection)\b"
+    r"|\b(?:MqttClient|MqttAsyncClient)\b")
+
+
 def check_connection_availability(project: Path, java_files) -> None:
-    """3.4.0 在 Context 上只新增了连接中断 markUnavailable 和恢复 markAvailable。"""
+    """3.4.0 在 Context 上只新增了连接中断 markUnavailable 和恢复 markAvailable。
+
+    WebSocket、TCP、数据库等要自己维持的连接，中断和恢复都要调用，画布才能及时标出不可用。
+    """
     used = False
     for jf in java_files:
         down = re.search(r"\bmarkUnavailable\s*\(", jf.code)
         up = re.search(r"\bmarkAvailable\s*\(", jf.code)
+        if _HELD_CONNECTION.search(jf.code) and not (down and up):
+            warn(jf.rel, "WebSocket、TCP、数据库等需要维持的连接，中断时要 "
+                         "markUnavailable(reason, error)，恢复时要 markAvailable()，"
+                         "画布才能及时标出不可用。这是 bundle-api 3.4.0 的方法，"
+                         "调用前把 buildify.version 升到 3.4.0")
         if not down and not up:
             continue
         used = True

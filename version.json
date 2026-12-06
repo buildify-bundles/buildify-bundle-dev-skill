@@ -1,8 +1,8 @@
 {
-  "version": "1.0.4",
+  "version": "1.0.5",
   "minVersion": "1.0.0",
-  "date": "2026-12-06",
+  "date": "2026-12-07",
   "notes": [
-    "bundle-api 3.4.0 在 Context 上只新增连接中断 markUnavailable 和恢复 markAvailable"
+    "WebSocket、TCP、数据库等维持连接的实现，中断用 markUnavailable，恢复用 markAvailable，节点才能及时发现问题"
   ]
 }

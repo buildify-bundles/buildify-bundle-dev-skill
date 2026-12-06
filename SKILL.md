@@ -126,6 +126,7 @@ python3 <skill-root>/scripts/scaffold_bundle.py \
 触发器用了无界队列 / 无界线程池、在循环里直接 `tell*`、用 `tellSuccess` 而不是 `tryTellSuccess`、没有任何限流，
 在 `initialize` / `onMsg` / `getExecutor()` / `schedule()` 里 `sleep`、带超时的 `poll` 或死循环，
 调用了 `markUnavailable` / `markAvailable` 但 `buildify-bundle-api` 低于 3.4.0，
+维持 WebSocket / TCP / 数据库连接却没有在中断和恢复时调用这两个方法，
 以及 resources 下的 SVG 记 WARNING（图标放 `icons/`，发布时平台还没有才上传，不要打进 JAR）：
 
 ```bash
@@ -179,7 +180,7 @@ Maven 依赖：`cn.buildify:buildify-bundle-api`（版本见 `templates/project/
    [reference/publishing.md](reference/publishing.md#命名与图标)
 8. 需要人逐项填写的数组用 `FixedCollection`（可增删），不要用 `JsonEditor` 手写 JSON 数组
 9. 参数变更要么 `isRestartRequired` 返回 `true` 并重启，要么 `onParametersUpdated` 用新参数重新赋值。路由、cron、连接必须重启
-10. 对接三方 HTTP API 时：新建包先按厂商官方文档的「快速入门 / 常用 API / 高频场景」实现约 3–8 个专用节点（必须包含当前需求；参数复杂、表单难表达的接口不做），再提供一个以 `ApiCall` 结尾的通用调用节点。不要把「只做一个当前节点 + ApiCall」当成新建包的默认。通用调用只承接还没有专用节点的接口，按厂商文档填 `method` / `path` / `query` / `headers` / `body`，不要为每个接口都新做节点。已有包上补节点时，只做当前缺的那一个专用节点，不借机把常用清单补全。这类接口节点不要 `setStatus`（不要显示「就绪」）；状态只留给触发器和长连接。长连接中断用 `context.markUnavailable(reason, error)`，恢复用 `context.markAvailable()`。bundle-api 3.4.0 在 `Context` 上只新增了这两个方法，调用时把依赖升到 3.4.0；一次请求失败不要用它们
+10. 对接三方 HTTP API 时：新建包先按厂商官方文档的「快速入门 / 常用 API / 高频场景」实现约 3–8 个专用节点（必须包含当前需求；参数复杂、表单难表达的接口不做），再提供一个以 `ApiCall` 结尾的通用调用节点。不要把「只做一个当前节点 + ApiCall」当成新建包的默认。通用调用只承接还没有专用节点的接口，按厂商文档填 `method` / `path` / `query` / `headers` / `body`，不要为每个接口都新做节点。已有包上补节点时，只做当前缺的那一个专用节点，不借机把常用清单补全。这类接口节点不要 `setStatus`（不要显示「就绪」）；状态只留给触发器和长连接。WebSocket、TCP、数据库等需要自己维持连接的实现，中断时 `context.markUnavailable(reason, error)`，恢复时 `context.markAvailable()`，画布才能马上标出不可用，问题才能及时被发现。bundle-api 3.4.0 在 `Context` 上只新增了这两个方法，调用时把依赖升到 3.4.0；一次 HTTP 请求失败不要用它们
 11. 触发器必须做背压：发消息用 `tryTellSuccess`（`tellSuccess` 在下游过载时会被引擎丢弃，触发器感知不到），
     用脚手架生成的 `support/TriggerGuard` 读取表单 `maxPerSecond`（默认 `0` 不限速）、防止轮询重叠；只用有界缓冲。
     超限时推送型丢弃计数（节点状态黄色）、拉取型跳过本轮或暂停消费、Webhook 返回 429 + `Retry-After`、MQ nack。
